@@ -79,6 +79,64 @@ log.info("Customer email: {}", PiiMaskingUtil.maskEmail(customer.getEmail()));
 // c******r@example.com
 ```
 
+### Searching encrypted fields (blind index)
+
+AES-GCM encryption is intentionally non-deterministic (a fresh random IV per value), so
+`WHERE email = ?` can never match an encrypted column. To make an encrypted field searchable,
+add a deterministic HMAC-SHA256 hash in a second, plain, indexed column via `SearchableHasher`:
+
+```java
+@Entity
+@Table(indexes = @Index(name = "idx_customers_email_hash", columnList = "email_hash"))
+public class Customer {
+
+    @PersonalData(category = DataCategory.EMAIL)
+    @Convert(converter = EncryptedStringConverter.class)
+    private String email;
+
+    @Column(name = "email_hash", nullable = false) // plain, queryable - not @PersonalData/@Convert
+    private String emailHash;
+}
+```
+
+```java
+@Service
+class CustomerService {
+
+    private final SearchableHasher searchableHasher;
+
+    void register(String email, ...) {
+        customer.setEmailHash(searchableHasher.hash(normalize(email)));
+    }
+
+    Customer findByEmail(String email) {
+        return customerRepository.findByEmailHash(searchableHasher.hash(normalize(email)))
+                .orElseThrow(...);
+    }
+
+    private String normalize(String email) {
+        return email == null ? null : email.trim().toLowerCase();
+    }
+}
+```
+
+Enable it with a **separate** key from `encryption-key` (key separation - compromising the hash
+key only lets an attacker test guesses, not decrypt anything):
+
+```yaml
+compliance:
+  dpdp:
+    search-hash-key: ${DPDP_SEARCH_HASH_KEY}   # base64, 256-bit — SearchableHasher.generateBase64Key()
+```
+
+The `SearchableHasher` bean is opt-in: it's only registered when `search-hash-key` is set, so
+existing deployments that don't need to search on encrypted fields are unaffected by upgrading.
+
+Deterministic hashing is an inherent trade-off: identical plaintext always produces the same
+hash, so two records sharing a value become correlatable by anyone with read access to the hash
+column, even without the key. Reasonable for a unique lookup key like email; think twice before
+applying it to a field where equality-correlation itself would be sensitive.
+
 ## 4. Consent management
 
 ```java

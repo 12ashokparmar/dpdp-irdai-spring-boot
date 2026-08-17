@@ -14,6 +14,24 @@ public class DpdpIrdaiProperties {
     /** Turns the {@code @AuditAccess} logging aspect on/off. Default true. */
     private boolean auditEnabled = true;
 
+    /**
+     * Base64-encoded 256-bit HMAC key used by {@code SearchableHasher} to compute
+     * deterministic blind-index hashes for searching encrypted fields. Optional -
+     * unlike {@link #encryptionKey}, the {@code SearchableHasher} bean is only
+     * registered if this is set, so existing deployments that don't search on
+     * encrypted fields are unaffected. Must be a different value from
+     * {@link #encryptionKey} (key separation).
+     */
+    private String searchHashKey;
+
+    public String getSearchHashKey() {
+        return searchHashKey;
+    }
+
+    public void setSearchHashKey(String searchHashKey) {
+        this.searchHashKey = searchHashKey;
+    }
+
     public String getEncryptionKey() {
         return encryptionKey;
     }

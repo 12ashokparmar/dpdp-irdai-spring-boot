@@ -12,6 +12,7 @@ import com.compliance.dpdpirdai.consent.ConsentService;
 import com.compliance.dpdpirdai.consent.ConsentServiceImpl;
 import com.compliance.dpdpirdai.crypto.EncryptedStringConverter;
 import com.compliance.dpdpirdai.crypto.FieldEncryptor;
+import com.compliance.dpdpirdai.crypto.SearchableHasher;
 import com.compliance.dpdpirdai.rights.DataPrincipalRightsService;
 import com.compliance.dpdpirdai.rights.DataPrincipalRightsServiceImpl;
 import com.compliance.dpdpirdai.rights.ErasureHandler;
@@ -59,6 +60,13 @@ public class DpdpIrdaiAutoConfiguration {
         FieldEncryptor encryptor = new FieldEncryptor(key);
         EncryptedStringConverter.configure(encryptor);
         return encryptor;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "compliance.dpdp", name = "search-hash-key")
+    public SearchableHasher searchableHasher() {
+        return new SearchableHasher(properties.getSearchHashKey());
     }
 
     @Bean
